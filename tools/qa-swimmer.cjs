@@ -25,24 +25,38 @@ const url=process.env.PREVIEW_URL||'http://127.0.0.1:8769/';
   const d0=await data();assert.equal(d0.grid,'12');assert.equal(d0.species,'mackerel');
   note(`Opening shows only the live tank; the solver advances (frame ${d0.frame}, ${d0.solveMs} ms per frame at H12) and the interface fades in`);
 
-  // Pointer: the fish moves towards the cursor's side of the tank.
+  // Free swimming: without input the fish swims laps and turns round at each end, bending along its path.
+  let yawMin=1e9,yawMax=-1e9,kMax=0;
+  for(let i=0;i<24;i++){const d=await data();yawMin=Math.min(yawMin,+d.yaw);yawMax=Math.max(yawMax,+d.yaw);kMax=Math.max(kMax,Math.abs(+d.kappa));await page.waitForTimeout(500)}
+  assert.ok(yawMax-yawMin>2.5&&kMax>1,`turns (yaw span ${(yawMax-yawMin).toFixed(2)} rad, max κ ${kMax})`);
+  note(`Free swimming: the fish turns round (yaw span ${(yawMax-yawMin).toFixed(2)} rad) with a C-bend up to κ = ${kMax.toFixed(2)}/L`);
+  // Pointer: the fish turns and swims towards the cursor.
   const y=async()=>+(await data()).y;
-  for(let i=0;i<20;i++){await page.mouse.move(720+i,760-i);await page.waitForTimeout(60)}
-  await page.waitForTimeout(1800);const low=await y();
-  for(let i=0;i<20;i++){await page.mouse.move(720+i,260+i);await page.waitForTimeout(60)}
-  await page.waitForTimeout(1800);const high=await y();
-  assert.ok(low<-.3&&high>.3,`pointer guidance (y ${low} → ${high})`);
-  note(`Pointer guidance moves the fish across the tank (y = ${low.toFixed(2)} → ${high.toFixed(2)} L)`);
+  for(let i=0;i<20;i++){await page.mouse.move(700+i,760-i);await page.waitForTimeout(60)}
+  await page.waitForTimeout(3000);const low=await y();
+  for(let i=0;i<20;i++){await page.mouse.move(700+i,250+i);await page.waitForTimeout(60)}
+  await page.waitForTimeout(3000);const high=await y();
+  assert.ok(low<-.2&&high>.2,`pointer guidance (y ${low} → ${high})`);
+  note(`Pointer guidance: the fish turns and swims across (y = ${low.toFixed(2)} → ${high.toFixed(2)} L)`);
   // Keyboard, then a dart.
   await page.mouse.move(720,890);await page.locator('body').evaluate(()=>document.activeElement?.blur());
-  const x0=+(await data()).x;await page.keyboard.down('ArrowLeft');await page.waitForTimeout(1000);await page.keyboard.up('ArrowLeft');await page.waitForTimeout(600);
-  const xl=+(await data()).x;assert.ok(xl<x0-.2,`ArrowLeft moves upstream (${x0} → ${xl})`);
-  await page.keyboard.down('ArrowRight');await page.waitForTimeout(1600);await page.keyboard.up('ArrowRight');await page.waitForTimeout(800);
-  const x1=+(await data()).x;assert.ok(x1>xl+.15,`ArrowRight moves downstream (${xl} → ${x1})`);
+  const x0=+(await data()).x;await page.keyboard.down('ArrowLeft');await page.waitForTimeout(3500);await page.keyboard.up('ArrowLeft');
+  const xl=+(await data()).x;assert.ok(xl<x0-.4,`ArrowLeft swims upstream (${x0} → ${xl})`);
+  await page.keyboard.down('ArrowRight');await page.waitForTimeout(4000);await page.keyboard.up('ArrowRight');
+  const x1=+(await data()).x;assert.ok(x1>xl+.4,`ArrowRight turns and swims downstream (${xl} → ${x1})`);
   assert.equal(await page.evaluate(()=>scrollY),0,'keys steer instead of scrolling');
   const f0=+(await data()).freq;await page.mouse.click(720,450);await page.waitForTimeout(500);const f1=+(await data()).freq;
   assert.ok(f1>f0+.2,`dart raises the tail-beat frequency (${f0} → ${f1})`);
-  note(`Arrow keys move the fish upstream and back (x ${x0.toFixed(2)} → ${xl.toFixed(2)} → ${x1.toFixed(2)} L); a click darts it (f* ${f0} → ${f1})`);
+  note(`Arrow keys: upstream, then turn round and downstream (x ${x0.toFixed(2)} → ${xl.toFixed(2)} → ${x1.toFixed(2)} L); a click darts (f* ${f0} → ${f1})`);
+  // Live parameters.
+  await page.locator('#param-toggle').click();await page.waitForSelector('#param-panel:not([hidden])');
+  await page.locator('#param-panel input[data-param="re"]').fill('1000');await page.locator('#param-panel input[data-param="inflow"]').fill('0.5');await page.locator('#param-panel input[data-param="freq"]').fill('2');
+  const pd=await data();assert.equal(pd.re,'20000');assert.equal(pd.inflow,'0.5');assert.equal(pd.freqSet,'2.0000');
+  await page.waitForFunction(()=>+document.querySelector('#flow-canvas').dataset.freq>1.9,null,{timeout:8000});
+  assert.match(await page.locator('#param-panel input[data-param="re"] + output').innerText(),/20,000/);
+  await page.locator('#param-panel input[data-param="re"]').fill(String(Math.round(1000*Math.log(4)/Math.log(40))));await page.locator('#param-panel input[data-param="inflow"]').fill('0');await page.locator('#param-panel input[data-param="freq"]').fill('1.5625');
+  await page.locator('#param-toggle').click();
+  note('Parameter panel sets Re (log scale up to 20,000), f* and inflow live; the solver follows');
   await page.screenshot({path:path.join(root,'qa/wakelab-desktop.png')});
 
   // Fish, grid and layers.

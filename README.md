@@ -61,7 +61,14 @@ modules (`cpu.js`, `motion.js`, `grid.js`, `species.js`, `fluid-params.js`, copi
 hash-checked against the archive's SHA256SUMS): an incompressible 3D flow in a 12 × 6 × 6 L
 tank with a velocity inlet, a convective outlet and free-slip sides, on a graded grid from
 96 × 24 × 24 (H8) to 288 × 56 × 52 (H24); the moving fish is an immersed boundary with a
-prescribed travelling wave; each frame is 0.02 L/U at Re = 2,000. `site/wakelab.js` renders the
+prescribed travelling wave; each frame is 0.02 L/U. The homepage swims the fish freely in the
+tank (still water by default): `site/wakelab/free-motion.js` is a homepage-owned derivative of
+WakeLab's `motion.js` (wider pose range with |y| ≤ 0.75 L to stay near the finely resolved core,
+unbounded yaw, a faster anchor and a turning C-bend κ/2·(x²−1/12) whose rate enters the wall
+velocity), and `site/wakelab.js` integrates a kinematic swimming model (bounded turn rate
+1.6 rad per L/U, speed 0.42 f*A relative to the water plus inflow, κ = ψ̇/v). A panel sets Re
+(500–20,000, log scale), f* (0–2.5), amplitude A (0–120%) and inflow U (0–1.5 U₀) live. Laps
+with U-turns were stable for H8–H16 and Re 2,000–20,000 in Node tests. `site/wakelab.js` renders the
 solver's output with raw WebGL2 (no external library): the fish from its pose and body wave
 (WakeLab's species shading), ωz on the horizontal plane through the fish (sampled from the
 kernel's vorticity field, ±7 U/L, calm water clear), the kernel's 2,100 tracers as short

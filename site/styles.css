@@ -433,3 +433,11 @@ dialog[data-kind=info] figcaption{font-size:14px;color:var(--muted);margin-top:1
   .hero-hint{bottom:128px}
   .scroll-cue{display:none}
 }
+/* Flow parameters: a compact panel above the tools. Abbreviations: Re, f* (tail beats per L/U), A (amplitude), U (inflow, U0). */
+.param-panel{position:absolute;right:var(--gutter);bottom:78px;z-index:3;display:grid;gap:10px;width:min(280px,calc(100% - 2 * var(--gutter)));padding:16px 18px;border:1px solid #9fbab326;border-radius:14px;background:#06171ee6;backdrop-filter:blur(12px);color:var(--water-ink);font-size:13px}
+.param-panel label{display:grid;grid-template-columns:28px 1fr 56px;align-items:center;gap:10px}
+.param-panel span{font-weight:600;color:var(--water-muted)}
+.param-panel input{width:100%;accent-color:#9fe3d2}
+.param-panel output{text-align:right;font-variant-numeric:tabular-nums}
+#param-toggle[aria-expanded=true]{opacity:1;color:var(--water-ink);border-color:#9fbab366}
+@media(max-width:760px){.param-panel{right:var(--gutter);bottom:68px}}

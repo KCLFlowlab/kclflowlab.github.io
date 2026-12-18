@@ -8,7 +8,10 @@
 import {types,model} from './wakelab/species.js';
 
 const GRIDS = [8, 10, 12, 16, 20, 24];
-const LOW = [-.12, -.55, -.42, -.64, -.5], HIGH = [1.22, .55, .42, .64, .5];
+// Free-swimming range of the fish centre (x, y, z in L): the long axis is uniformly resolved; the
+// graded lateral grid is finest within |y| < 0.55 L, so turns stay within about ±0.75 L.
+const RANGE = {low: [-2.2, -.75, -.45, -1e9, -.5], high: [7.4, .75, .45, 1e9, .5]};
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createWakeLab(canvas, hooks = {}) {
@@ -204,8 +207,9 @@ export function createWakeLab(canvas, hooks = {}) {
   const pixels = new Uint8Array(CUT.width * CUT.height * 4);
   const palette = ['#2574dd','#2ab6e1','#16334a','#fa9c50','#ea3e3c'].map(c => [1,3,5].map(i => parseInt(c.slice(i, i+2), 16)));
   const lut = Array.from({length: 1025}, (_, i) => { const j = Math.min(3, i >> 8), t = i / 256 - j; return palette[j].map((v, k) => v * (1 - t) + t * palette[j+1][k]); });
-  let sliceZ = 0;
-  function updateSlice(data, z) {
+  let sliceZ = 0, region = {...CUT};
+  function updateSlice(data, z, at) {
+    region = at;
     for (let i = 0; i < data.length; i++) {
       const f = data[i], o = 4 * i;
       if (!(f > -1e11)) { pixels[o+3] = 0; continue; } // body, outside the domain, or undefined
@@ -216,7 +220,7 @@ export function createWakeLab(canvas, hooks = {}) {
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CUT.width, CUT.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     sliceZ = z;
     gl.bindBuffer(gl.ARRAY_BUFFER, slice.buffers.p);
-    const {x0, x1, y0, y1} = CUT;
+    const {x0, x1, y0, y1} = region;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0,y0,z, x1,y0,z, x0,y1,z, x1,y1,z]), gl.DYNAMIC_DRAW);
   }
 
@@ -261,13 +265,14 @@ export function createWakeLab(canvas, hooks = {}) {
   // ---------- Camera ----------
   let W = 1, H = 1, dpr = 1, vp = null, inv = null, eye = [0, 0, 0];
   const view = {focus: [1.35, 0, -.15], az: -.35, el: .62, dist: 7};
-  const smoothCam = [0, 0];
+  const smoothCam = [0, 0], follow = [1.35, 0];
   function camera() {
     const aspect = W / H;
     // Frame the fish and its near wake (about −1.4…5 L downstream) whatever the screen shape.
     // Portrait screens frame a shorter stretch of wake so the fish stays large.
     const fov = .62, span = aspect < 1 ? 2.9 : 6.6, need = span / 2 / Math.tan(fov / 2) / Math.min(aspect, 1.9);
-    view.focus[0] = aspect < 1 ? .95 : 1.35;
+    // Follow the fish along the tank, a little towards its wake.
+    view.focus[0] = clamp(follow[0], -1.2, 6.4);
     view.dist = clamp(need, 3.2, 16);
     const az = view.az + smoothCam[0] * .12, el = clamp(view.el + smoothCam[1] * .08, .2, 1.2);
     eye = [view.focus[0] + view.dist * Math.cos(el) * Math.sin(-az) * -1, view.focus[1] - view.dist * Math.cos(el) * Math.cos(az), view.focus[2] + view.dist * Math.sin(el)];
@@ -325,47 +330,71 @@ export function createWakeLab(canvas, hooks = {}) {
   function report() {
     const d = canvas.dataset;
     d.renderer = 'wakelab'; d.mode = mode; d.grid = grid; d.species = types[species].id; d.frame = latest ? latest.frame : 0; d.frames = frames;
-    if (latest) { const c = screenOf([latest.s[0], latest.s[1], latest.s[2]]); d.fishX = c[0].toFixed(1); d.fishY = c[1].toFixed(1); d.yaw = latest.s[18].toFixed(3); d.y = latest.s[1].toFixed(3); d.x = latest.s[0].toFixed(3); d.cycles = latest.cycles.toFixed(2); d.freq = latest.freq.toFixed(3); d.solveMs = latest.ms.toFixed(1); }
+    if (latest) { const c = screenOf([latest.s[0], latest.s[1], latest.s[2]]); d.fishX = c[0].toFixed(1); d.fishY = c[1].toFixed(1); d.yaw = latest.s[18].toFixed(3); d.y = latest.s[1].toFixed(3); d.x = latest.s[0].toFixed(3); d.cycles = latest.cycles.toFixed(2); d.freq = latest.freq.toFixed(3); d.kappa = fishState.kappa.toFixed(2); d.solveMs = latest.ms.toFixed(1); }
     d.layers = Object.keys(layers).filter(k => layers[k]).join(' ');
+    d.re = params.re; d.amp = params.amp; d.inflow = params.inflow; d.freqSet = params.freq.toFixed(4);
   }
 
-  // ---------- Solver ----------
+  // ---------- Solver and swimming ----------
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const RE = 2000, FREQ = 1 / .64;
+  // Live parameters (applied from the next frame, no restart): Re, tail-beat frequency f* (cycles per L/U),
+  // amplitude factor A and inflow U (in U0). The default tank is still water: a free-swimming pool.
+  const params = {re: 2000, freq: 1 / .64, amp: 1, inflow: 0};
   let worker = null, ready = false, inflight = false, grid = 12, species = 0, mode = 'intro';
   let paused = false, visible = true, activeUntil = 0, dart = 0, readySent = false, started = 0;
-  const target = [.5, 0, 0], pointer = {active: false, moved: -1e9, last: null};
+  const target = [-1.6, .2, 0], pointer = {active: false, moved: -1e9};
   const keys = new Set(); let lastKey = -1e9;
+  // Swimming state. Heading ψ is the yaw of the body; the nose points along (−cos ψ, sin ψ).
+  const fishState = {x: 1.2, y: 0, z: 0, psi: 0, rate: 0, v: 0, kappa: 0};
+  let laps = 0;
   const now = () => performance.now() / 1000;
   const autoplay = () => !paused && !reduced.matches;
   const allowed = () => visible && !document.hidden && !(hooks.isBlocked && hooks.isBlocked());
-  function command() {
-    const s = latest ? latest.s : null, y = s ? s[1] : 0, z = s ? s[2] : 0;
-    // Steering: the fish yaws and pitches towards where it is asked to go; the solver moves the body.
-    const yaw = clamp(2.2 * (target[1] - y), LOW[3], HIGH[3]), pitch = clamp(-1.6 * (target[2] - z), LOW[4], HIGH[4]);
-    const boost = dart > 0 ? 1 : 0, amp = 1 + .2 * boost, freq = FREQ * (1 + .45 * boost);
-    return [target[0], target[1], target[2], yaw, pitch, amp, freq, species, 0, 1, .45, 1, 1 / RE, RE];
+  // Kinematic swimming model (dt = 0.02 L/U per frame). The fish turns towards its goal with a bounded
+  // turn rate, swims along its heading at v = 0.42 f* A relative to the water and is carried by the
+  // inflow. Its body bends along the path with curvature κ = ψ̇ / v. The solver then moves this body
+  // through the fluid; the flow, wake and loads are computed.
+  function swim(dt) {
+    const f = fishState, boost = dart > 0 ? 1 : 0, amp = params.amp * (1 + .25 * boost), freq = params.freq * (1 + .45 * boost);
+    const dx = target[0] - f.x, dy = target[1] - f.y, dist = Math.hypot(dx, dy);
+    const cruise = .42 * freq * amp;
+    let rate = 0;
+    if (dist > .35) rate = clamp(2.4 * wrap(Math.atan2(dy, -dx) - f.psi), -1.6, 1.6); // close to the goal: keep heading, glide through
+    f.rate += (rate - f.rate) * Math.min(1, dt * 8);
+    const v = cruise * clamp(dist / .9, .35, 1);
+    f.v += (v - f.v) * Math.min(1, dt * 3);
+    f.psi += f.rate * dt;
+    f.x = clamp(f.x + (-Math.cos(f.psi) * f.v + params.inflow) * dt, RANGE.low[0], RANGE.high[0]);
+    f.y = clamp(f.y + Math.sin(f.psi) * f.v * dt, RANGE.low[1], RANGE.high[1]);
+    f.z += clamp(target[2] - f.z, -.6 * dt, .6 * dt);
+    f.kappa = clamp(f.rate / Math.max(f.v, .25), -2.5, 2.5);
+    const pitch = clamp(-1.4 * (target[2] - f.z), RANGE.low[4], RANGE.high[4]);
+    return [f.x, f.y, f.z, f.psi, pitch, amp, freq, species, 0, 1, .45, params.inflow, 1 / params.re, params.re, f.kappa];
   }
-  function intro(t) {
-    // Opening: the fish drifts across the tank on its own while the wake builds up.
-    target[0] = .5 + .25 * Math.sin(t * .9); target[1] = .32 * Math.sin(t * .55); target[2] = .1 * Math.sin(t * .4);
+  // Without input the fish swims laps of the tank, turning at each end.
+  function wander() {
+    const f = fishState;
+    if (Math.hypot(target[0] - f.x, target[1] - f.y) < .5 || mode === 'intro' && laps === 0 && target[0] > 0) {
+      laps++; const west = target[0] > 2.6;
+      target[0] = west ? -1.7 : 6.6; target[1] = (west ? .25 : -.25) * (laps % 3 ? 1 : -1); target[2] = .12 * Math.sin(laps);
+    }
   }
-  function wander(t) { target[0] = .55 + .3 * Math.sin(t * .21); target[1] = .38 * Math.sin(t * .17 + 1); target[2] = .12 * Math.sin(t * .13); }
   function step() {
     if (!ready || inflight || !allowed()) return;
     const t = now() - started;
-    if (mode === 'intro') { intro(t); if (t > 2.6) ready_(); }
-    else if (keys.size) {
-      const go = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0);
-      target[0] = clamp(target[0] + .02 * go('right', 'left'), LOW[0], HIGH[0]);
-      target[1] = clamp(target[1] + .02 * go('up', 'down'), LOW[1], HIGH[1]);
-      target[2] = clamp(target[2] + .015 * go('rise', 'sink'), LOW[2], HIGH[2]);
-    } else if (!(pointer.active && now() - pointer.moved < 6) && now() - lastKey > 6) wander(t); // input holds its target for 6 s
+    if (mode === 'intro' && t > 2.6) ready_();
+    if (keys.size) {
+      // Arrow keys give a swimming direction on screen (← upstream, → downstream, ↑ / ↓ across); W / S rise and sink.
+      const go = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0), dx = go('right', 'left'), dy = go('up', 'down');
+      if (dx || dy) { const n = Math.hypot(dx, dy); target[0] = clamp(fishState.x + 1.6 * dx / n, RANGE.low[0], RANGE.high[0]); target[1] = clamp(fishState.y + 1.6 * dy / n, RANGE.low[1], RANGE.high[1]); }
+      target[2] = clamp(target[2] + .012 * go('rise', 'sink'), RANGE.low[2], RANGE.high[2]);
+    } else if (!(pointer.active && now() - pointer.moved < 6) && now() - lastKey > 6) wander(); // input holds its goal for 6 s
     if (dart > 0) dart -= 1;
-    const s = latest ? latest.s : null;
-    const plane = layers.slice ? CUT : null;
+    const command = swim(.02);
+    follow[0] += (fishState.x + .9 - follow[0]) * .04;
+    const cx = clamp(follow[0], -1.2, 6.4), plane = layers.slice ? {...CUT, x0: Math.max(-3, cx - 4.2), x1: Math.min(9, cx + 4.2)} : null;
     inflight = true;
-    worker.postMessage({command: command(), plane, iso: layers.iso ? {level: .48, kind: 2} : null});
+    worker.postMessage({command, plane, iso: layers.iso ? {level: .48, kind: 2} : null});
   }
   function receive(e) {
     const d = e.data;
@@ -373,7 +402,7 @@ export function createWakeLab(canvas, hooks = {}) {
     if (d.ready) { ready = true; started = now(); step(); return; }
     inflight = false; latest = d; time = d.frame * .02;
     updateFish(d.s, d.body); updateTracks(d.particles);
-    if (d.slice) updateSlice(d.slice, d.s[2]);
+    if (d.slice) updateSlice(d.slice, d.s[2], d.region);
     updateIso(d.iso);
     camera(); draw(); if (d.frame % 3 === 0 || !running()) report();
     if (running()) step(); else report();
@@ -382,10 +411,11 @@ export function createWakeLab(canvas, hooks = {}) {
   function boot() {
     if (worker) worker.terminate();
     ready = false; inflight = false; latest = null; histCount = 0; isoCount = 0; trackVerts = 0;
-    target[0] = .5; target[1] = 0; target[2] = 0;
+    Object.assign(fishState, {x: 1.2, y: 0, z: 0, psi: 0, rate: 0, v: 0, kappa: 0}); laps = 0;
+    target[0] = -1.6; target[1] = .2; target[2] = 0; follow[0] = 2.1;
     worker = new Worker(new URL('./wakelab/worker.js', import.meta.url), {type: 'module'});
     worker.onmessage = receive; worker.onerror = e => hooks.onError?.(e.message || 'worker');
-    worker.postMessage({init: true, h: grid});
+    worker.postMessage({init: true, h: grid, range: RANGE, pose: [fishState.x, fishState.y, fishState.z]});
     report();
   }
   function ready_() { if (mode === 'intro') mode = 'free'; if (!readySent) { readySent = true; hooks.onReady?.(); } }
@@ -394,22 +424,22 @@ export function createWakeLab(canvas, hooks = {}) {
 
   // ---------- Input ----------
   let lastClient = null;
+  const goal = (e) => {
+    const r = canvas.getBoundingClientRect(), p = toPlane((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2, fishState.z);
+    target[0] = clamp(p[0], RANGE.low[0], RANGE.high[0]); target[1] = clamp(p[1], RANGE.low[1], RANGE.high[1]);
+  };
   canvas.addEventListener('pointermove', e => {
     const moved = lastClient && Math.hypot(e.clientX - lastClient[0], e.clientY - lastClient[1]) > .5; lastClient = [e.clientX, e.clientY];
     const r = canvas.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width * 2 - 1, ny = 1 - (e.clientY - r.top) / r.height * 2;
     if (moved) { smoothCam[0] += (nx - smoothCam[0]) * .05; smoothCam[1] += (ny - smoothCam[1]) * .05; }
     if (!moved || mode === 'intro') return;
-    const p = toPlane(nx, ny, latest ? latest.s[2] : 0);
-    target[0] = clamp(p[0], LOW[0], HIGH[0]); target[1] = clamp(p[1], LOW[1], HIGH[1]);
-    pointer.active = true; pointer.moved = now();
+    goal(e); pointer.active = true; pointer.moved = now();
     if (e.pointerType === 'mouse') interact(2.5, false);
   });
   canvas.addEventListener('pointerleave', () => { pointer.active = false; });
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const r = canvas.getBoundingClientRect(), p = toPlane((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2, latest ? latest.s[2] : 0);
-    target[0] = clamp(p[0], LOW[0], HIGH[0]); target[1] = clamp(p[1], LOW[1], HIGH[1]);
-    pointer.active = e.pointerType === 'mouse'; pointer.moved = now(); dart = 40; interact(3.5);
+    goal(e); pointer.active = e.pointerType === 'mouse'; pointer.moved = now(); dart = 40; interact(3.5);
   });
   const keyMap = {ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', ArrowDown: 'down', w: 'rise', W: 'rise', s: 'sink', S: 'sink'};
   addEventListener('keydown', e => {
@@ -437,6 +467,13 @@ export function createWakeLab(canvas, hooks = {}) {
     get species() { return species; }, get grid() { return grid; }, get layers() { return {...layers}; },
     setSpecies(k) { if (k !== species && types[k]) { species = k; boot(); interact(3, false); } },
     setGrid(h) { if (GRIDS.includes(h) && h !== grid) { grid = h; boot(); interact(3, false); } },
+    params: () => ({...params}),
+    // Live parameters: Re 500–20,000, f* 0–2.5, A 0–1.2, U 0–1.5 (U0). Applied from the next frame.
+    setParam(name, value) {
+      const limits = {re: [500, 20000], freq: [0, 2.5], amp: [0, 1.2], inflow: [0, 1.5]};
+      if (!(name in limits) || !Number.isFinite(value)) return;
+      params[name] = clamp(value, ...limits[name]); report(); interact(2, false);
+    },
     setLayer(name, on) { if (name in layers) { layers[name] = !!on; draw(); report(); interact(2, false); } },
     setVisible(v) { visible = v; if (v) kick(); },
     // Pause is immediate: it also ends any grace period left by earlier input.
