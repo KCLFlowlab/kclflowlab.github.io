@@ -7,7 +7,7 @@ with no framework, analytics, CDN dependency or backend.
 
 ## Two visual experiences
 
-- **Swimmer** (default): https://kclflowlab.github.io/ — an interactive WebGL fish, then the research page.
+- **Swimmer** (default): https://kclflowlab.github.io/ — the live WakeLab tank (a computed 3D flow around a swimming fish), then the research page.
 - **Flow form**: https://kclflowlab.github.io/sculpture.html — the earlier rotating ribbon sculpture.
 
 The footer of the Swimmer page and the in-scene switch of the Flow form page link the two.
@@ -18,15 +18,18 @@ It uses `experiences.css`; the Swimmer page does not. Research assets are shared
 
 ## Experience
 
-The page opens on open water with no text: a fish swims in from the left. After about
-2.6 seconds (or the first click, tap or key) a quiet header, icon hints (pointer, click,
-arrow keys; a finger on touch screens), icon controls (pause, about) and a scroll arrow fade
-in; the hint fades out a few seconds after first use. Design rule: say nothing if it is
-understood, otherwise prefer an icon, then an abbreviation, then concise text. Scientific
-wording (captions, titles, records, provenance) stays exact. Pointer movement guides the fish; a click or tap makes it dart; the
-arrow keys or W/A/S/D steer it on screen and Shift gives a burst. Arrow keys steer only
-while the water fills most of the view and nothing else has focus, so they scroll the page
-everywhere else. With no input the fish wanders. Pause and reduced motion stop autonomous
+The page opens on the live tank with no text: the fish starts swimming and its wake builds up
+from still water. After about 2.6 seconds (or the first click, tap or key) a quiet header, icon
+hints (pointer, click, arrow keys; a finger on touch screens), fish silhouettes, layer and grid
+controls, pause, about and a scroll arrow fade in; the hint fades out a few seconds after first
+use. Design rule: say nothing if it is understood, otherwise prefer an icon, then an
+abbreviation, then concise text. Scientific wording (captions, titles, records, provenance)
+stays exact. The pointer (or a touch) sets where the fish should go within the tank's control
+range and it yaws towards it; a click or tap makes it dart (larger, faster tail beat); the
+arrow keys move it up- and downstream and across, W/S raise and lower it, Shift darts. Input
+holds its target for six seconds, then the fish wanders. Arrow keys steer only while the water
+fills most of the view and nothing else has focus. Fish (mackerel, eel, tuna, boxfish) and grid
+(H8–H24) switches restart the tank. Pause and reduced motion stop autonomous
 motion; direct input still animates the fish briefly. Rendering stops when the hero is off
 screen, in background tabs and behind dialogs.
 
@@ -51,21 +54,24 @@ KCLFlowlab GitHub avatar and the name "FlowLab", as in the October identity (`f2
 
 ## Science and provenance
 
-The opening scene is an **interactive swimming illustration**, not CFD, a measured field
-or a research result. `site/swimmer.js` renders it with raw WebGL (no external library):
-a procedural fish with smooth normals, multisampled anti-aliasing, countershaded colouring,
-five translucent fin groups and a painted eye. The body follows its own path (a
-follow-the-leader centreline with a bending limit) and carries a prescribed carangiform
-travelling wave whose amplitude grows towards the tail. At each tail-beat reversal it sheds
-a desingularised 2D point vortex, signed as in a reverse von Kármán (thrust) street; the
-vortices advect one another, spread and fade. Dye from the trailing edge and drifting
-particles are carried by that field. There is no pressure solve and no validated boundary
-condition; colours are illustrative. "About the visual" explains this.
-
-Bounds: at most 40 vortices, 1,400 dye particles (700 on phones) and 260 ambient particles
-(150 on phones); device pixel ratio capped at 2. The archived CFD snapshot is the
-JavaScript-free/WebGL-free fallback and appears in "About the visual": calculated cells,
-phase 0 of `Afish_St0p40_Lam1p50_Re5000`, qualitative vorticity range −30 to +30.
+The opening scene is **WakeLab**, the free-swimming tank from Xingxin Yang's WakeLab source
+(December 2026), running live. `site/wakelab/worker.js` runs its unchanged optimised
+WebAssembly kernel (`site/assets/wakelab/pilotH.wasm`, CPU · SIMD, one core) with its own
+modules (`cpu.js`, `motion.js`, `grid.js`, `species.js`, `fluid-params.js`, copied unchanged and
+hash-checked against the archive's SHA256SUMS): an incompressible 3D flow in a 12 × 6 × 6 L
+tank with a velocity inlet, a convective outlet and free-slip sides, on a graded grid from
+96 × 24 × 24 (H8) to 288 × 56 × 52 (H24); the moving fish is an immersed boundary with a
+prescribed travelling wave; each frame is 0.02 L/U at Re = 2,000. `site/wakelab.js` renders the
+solver's output with raw WebGL2 (no external library): the fish from its pose and body wave
+(WakeLab's species shading), ωz on the horizontal plane through the fish (sampled from the
+kernel's vorticity field, ±7 U/L, calm water clear), the kernel's 2,100 tracers as short
+trails, and optionally its wake iso-surfaces. The comparison solver in the same archive (`web/`,
+`core/`) and the WebGPU path are not used. The grids are coarse enough for real time: the field
+is computed but not converged or validated, and "About the visual" says so. Measured on one
+cloud CPU core: about 5, 14, 30, 49 and 190 ms per frame at H8, H12, H16, H20 and H24; desktops
+start on H12, phones on H8. The archived CFD snapshot is the JavaScript-free/WebGL-free
+fallback and appears in "About the visual": calculated cells, phase 0 of
+`Afish_St0p40_Lam1p50_Re5000`, qualitative vorticity range −30 to +30.
 
 Scientific media in the study workspaces are unchanged. The Deforming VFM animation
 retains its complete 64-phase cycle. VATO clips are discrete direct-prediction lead
@@ -121,7 +127,7 @@ ranges. Stop it with Ctrl+C. Generate the self-contained offline previews and so
 
 ```bash
 python3 tools/package.py
-node --check site/app.js && node --check site/swimmer.js && node --check site/sculpture.js
+node --check site/app.js && node --check site/wakelab.js && node --check site/wakelab/worker.js && node --check site/sculpture.js
 python3 tools/check_site.py
 ```
 
@@ -130,7 +136,7 @@ Chromium QA, with the server running (the scripts enable SwiftShader WebGL for h
 ```bash
 npm ci --prefix tools/browser
 CHROMIUM_PATH=/absolute/path/to/chromium node tools/qa.cjs          # page, directions, studies, media, layouts, no-JS
-CHROMIUM_PATH=/absolute/path/to/chromium node tools/qa-swimmer.cjs  # opening, pointer/keyboard steering, bounds, pause
+CHROMIUM_PATH=/absolute/path/to/chromium node tools/qa-swimmer.cjs  # live tank: opening, control, fish/grid/layers, pause
 CHROMIUM_PATH=/absolute/path/to/chromium node tools/qa-versions.cjs # Flow form unchanged; switching both ways
 ```
 
@@ -146,7 +152,7 @@ offline preview are not deployed. This website repository is separate from the r
 repositories.
 
 - Page content, sections and bibliography: `site/index.html`.
-- WebGL swimmer, wake and input handling: `site/swimmer.js`.
+- Live tank rendering and input: `site/wakelab.js`; solver worker and WakeLab modules: `site/wakelab/`; kernels: `site/assets/wakelab/`.
 - Hero states, header, directions/topics, study workspace, routing and media: `site/app.js`.
 - Typography, layout and responsive rules for the Swimmer page: `site/styles.css`.
 - Preserved flow-form experience: `site/sculpture.html`, `site/sculpture.js`, `site/sculpture.css`, `site/experiences.css`.

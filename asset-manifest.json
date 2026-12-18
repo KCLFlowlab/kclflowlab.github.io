@@ -228,6 +228,54 @@
       "credit": "King’s College London",
       "bytes": 10096,
       "sha256": "f30114aef6b6eb92b99b9996059c0c2689682b79602e9a1668db2926502ecfd0"
+    },
+    {
+      "file": "site/assets/wakelab/pilot8.wasm",
+      "source": "tmp/WakeLabSource.zip: WakeLab/pilot/pilot8.wasm (WakeLab source, 17 Dec 2026; hash matches the archive SHA256SUMS)",
+      "transformation": "None. Copied unchanged; loaded by site/wakelab/worker.js.",
+      "credit": "Xingxin Yang; WakeLab free-swimming tank kernel (CPU · WebAssembly SIMD, optimised build)",
+      "bytes": 42607,
+      "sha256": "7a8c4a5c584ce45b6d44bd1d83237de48fa1a04fbdc1513b9855b1e21ff51660"
+    },
+    {
+      "file": "site/assets/wakelab/pilot10.wasm",
+      "source": "tmp/WakeLabSource.zip: WakeLab/pilot/pilot10.wasm (WakeLab source, 17 Dec 2026; hash matches the archive SHA256SUMS)",
+      "transformation": "None. Copied unchanged; loaded by site/wakelab/worker.js.",
+      "credit": "Xingxin Yang; WakeLab free-swimming tank kernel (CPU · WebAssembly SIMD, optimised build)",
+      "bytes": 42704,
+      "sha256": "03bd253d36f6fe4d82c900ce42e2f56c737b33a3cf4b596a145b7ed95eddd337"
+    },
+    {
+      "file": "site/assets/wakelab/pilot12.wasm",
+      "source": "tmp/WakeLabSource.zip: WakeLab/pilot/pilot12.wasm (WakeLab source, 17 Dec 2026; hash matches the archive SHA256SUMS)",
+      "transformation": "None. Copied unchanged; loaded by site/wakelab/worker.js.",
+      "credit": "Xingxin Yang; WakeLab free-swimming tank kernel (CPU · WebAssembly SIMD, optimised build)",
+      "bytes": 44984,
+      "sha256": "2f8d0f2fa9d02dbc56b972f10d3a355fe03627c32f28dcf437dfc041c7c49e1c"
+    },
+    {
+      "file": "site/assets/wakelab/pilot16.wasm",
+      "source": "tmp/WakeLabSource.zip: WakeLab/pilot/pilot16.wasm (WakeLab source, 17 Dec 2026; hash matches the archive SHA256SUMS)",
+      "transformation": "None. Copied unchanged; loaded by site/wakelab/worker.js.",
+      "credit": "Xingxin Yang; WakeLab free-swimming tank kernel (CPU · WebAssembly SIMD, optimised build)",
+      "bytes": 50302,
+      "sha256": "e749f49ff9a6d26bc87a7e449e30b3baa2caa4c4c87a4a74d810553a02b44797"
+    },
+    {
+      "file": "site/assets/wakelab/pilot20.wasm",
+      "source": "tmp/WakeLabSource.zip: WakeLab/pilot/pilot20.wasm (WakeLab source, 17 Dec 2026; hash matches the archive SHA256SUMS)",
+      "transformation": "None. Copied unchanged; loaded by site/wakelab/worker.js.",
+      "credit": "Xingxin Yang; WakeLab free-swimming tank kernel (CPU · WebAssembly SIMD, optimised build)",
+      "bytes": 54377,
+      "sha256": "af0fca1f50e10a56ebb2f8f3e790136fa64fe28068374470f356584283bc37b1"
+    },
+    {
+      "file": "site/assets/wakelab/pilot24.wasm",
+      "source": "tmp/WakeLabSource.zip: WakeLab/pilot/pilot24.wasm (WakeLab source, 17 Dec 2026; hash matches the archive SHA256SUMS)",
+      "transformation": "None. Copied unchanged; loaded by site/wakelab/worker.js.",
+      "credit": "Xingxin Yang; WakeLab free-swimming tank kernel (CPU · WebAssembly SIMD, optimised build)",
+      "bytes": 60971,
+      "sha256": "84c429cdad15e715e9bc41ea0a00731248347ac5ec995ad5dc6b8b96cac7407b"
     }
   ],
   "design_revision": "Immersive flow narrative and verified team profiles",

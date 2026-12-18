@@ -1,4 +1,4 @@
-/* KCL FlowLab: an interactive swimmer, then the research. Real research media, locally hosted, no tracking. */
+/* KCL FlowLab: a live flow simulation, then the research. Real research media, locally hosted, no tracking. */
 'use strict';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -77,9 +77,10 @@ function heroReady() { if (heroShown) return; heroShown = true; document.body.cl
 function heroRatio() { const r = hero.getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / innerHeight; }
 let swimmer = null;
 try {
-  swimmer = window.createSwimmer ? window.createSwimmer(canvas, {
+  swimmer = window.createWakeLab ? window.createWakeLab(canvas, {
     onReady: heroReady,
     onLost: () => document.body.classList.add('no-webgl'),
+    onError: message => { console.warn('WakeLab:', message); document.body.classList.add('no-webgl'); heroReady(); },
     isBlocked: () => dialog.open,
     // Arrow keys steer the fish only while the water fills most of the view and nothing else has focus.
     canSteer: () => !dialog.open && heroRatio() > 0.6 && (document.activeElement === canvas || document.activeElement === document.body || document.activeElement === null)
@@ -108,7 +109,24 @@ motionToggle.addEventListener('click', () => {
   if (reducedMotion.matches && swimmer.paused === false) { swimmer.kick(); return; }
   swimmer.setPaused(!swimmer.paused); syncMotion();
 });
-if (!swimmer) motionToggle.hidden = true;
+if (!swimmer) { motionToggle.hidden = true; $('.layer-tools').hidden = true; }
+// Fish, layers and grid: icons only; names live in tooltips and accessible labels.
+if (swimmer) {
+  const picker = $('.hero-species');
+  swimmer.types.forEach((type, k) => {
+    const b = document.createElement('button');
+    b.className = 'fish-pick'; b.dataset.fish = k; b.setAttribute('aria-label', type.en); b.dataset.tip = type.en;
+    b.style.setProperty('--tint', type.color); b.innerHTML = swimmer.silhouette(k);
+    b.setAttribute('aria-pressed', String(k === swimmer.species));
+    b.addEventListener('click', () => { swimmer.setSpecies(k); $$('.fish-pick').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.fish === k))); });
+    picker.append(b);
+  });
+  $$('.layer-toggle').forEach(b => b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); swimmer.setLayer(b.dataset.layer, on); }));
+  const gridButton = $('#grid-toggle');
+  const showGrid = () => { gridButton.textContent = 'H' + swimmer.grid; gridButton.setAttribute('aria-label', 'Grid resolution H' + swimmer.grid + ', change'); };
+  gridButton.addEventListener('click', () => { const g = swimmer.grids, next = g[(g.indexOf(swimmer.grid) + 1) % g.length]; swimmer.setGrid(next); showGrid(); });
+  showGrid();
+} else $('.hero-species').hidden = true;
 if (reducedMotion.matches && swimmer) swimmer.setPaused(true);
 reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) swimmer?.setPaused(true); syncMotion(); });
 syncMotion();
@@ -236,12 +254,13 @@ function renderGallery(view) {
 }
 
 function openAbout(){openDialog(
-  '<p class="eyebrow">INSIDE THE VISUALIZATION</p><h2 id="dialog-title">Flow as a way<br>to explore.</h2><p>The opening scene is an interactive, three-dimensional swimming illustration rendered in the browser. A procedural fish follows its own path and swims with a prescribed travelling body wave whose amplitude grows towards the tail. At each reversal of the tail beat it sheds a vortex; these softened point vortices move one another, spread and fade, stirring the dye released from the tail and the particles drifting in the water. Move the pointer or touch to guide the fish, click or tap to make it dart, and use the arrow keys or W, A, S and D to steer it. The model conveys motion and flow intuitively; it is not a CFD simulation or measured research data, and its colours carry no quantitative meaning.</p><p>Inside the studies, visualisations come from the original research. This archived image uses a calculated-cell CFD snapshot from the Deforming VFM study: anguilliform swimming, St = 0.4, λ* = 1.5, Re = 5,000, at phase 0.00 T. The field is rendered with a dark diverging palette; cyan and copper distinguish opposite signs of vorticity.</p>'+figure('assets/wake-field.png','Archived CFD vorticity, body boundary and velocity streamlines at phase zero','Qualitative field view. Fixed displayed vorticity range: −30 to +30; values outside that range saturate.')+
-  '<div class="flow-note"><p>The archived image is a single phase-0 snapshot, not a time-resolved simulation. The complete 64-phase research animation is available in the Deforming VFM study. The interactive fish and wake are a separate illustrative model.</p></div><div class="detail-links">'+external('https://github.com/KCLFlowlab/deforming-vfm','Source data & method')+'<button type="button" data-open-credits>Sources &amp; credits</button></div>'
+  '<p class="eyebrow">INSIDE THE VISUALIZATION</p><h2 id="dialog-title">Flow as a way<br>to explore.</h2><p>The opening scene is WakeLab, a three-dimensional flow solver running live in your browser (WebAssembly, one CPU core). The tank is 12 × 6 × 6 fish lengths with a prescribed inflow, a convective outlet and free-slip side walls. A graded grid of 96 × 24 × 24 (H8) to 288 × 56 × 52 (H24) cells resolves the flow around a fish whose body moves with a prescribed travelling wave: mackerel, eel, tuna or boxfish. Each frame advances the flow by 0.02 L/U at Re = 2,000, and the moving body is imposed on the grid as an immersed boundary. The horizontal plane through the fish shows vorticity normal to it (−7 to +7 U/L; calm water is left clear), the lines are the solver’s tracer paths, and the optional surfaces are vortex iso-surfaces.</p><p>Move the pointer or touch to guide the fish, click or tap to make it dart, use the arrow keys to move it and W or S to raise or lower it. The field is computed, not drawn, but the grids are coarse enough to run in real time: it is not a converged or validated CFD result.</p><p>Inside the studies, visualisations come from the original research. This archived image uses a calculated-cell CFD snapshot from the Deforming VFM study: anguilliform swimming, St = 0.4, λ* = 1.5, Re = 5,000, at phase 0.00 T. The field is rendered with a dark diverging palette; cyan and copper distinguish opposite signs of vorticity.</p>'+figure('assets/wake-field.png','Archived CFD vorticity, body boundary and velocity streamlines at phase zero','Qualitative field view. Fixed displayed vorticity range: −30 to +30; values outside that range saturate.')+
+  '<div class="flow-note"><p>The archived image is a single phase-0 snapshot, not a time-resolved simulation. The complete 64-phase research animation is available in the Deforming VFM study. The live tank is a separate, coarse simulation.</p></div><div class="detail-links">'+external('https://github.com/KCLFlowlab/deforming-vfm','Source data & method')+'<button type="button" data-open-credits>Sources &amp; credits</button></div>'
 ,'info','About');}
 
 function openCredits(){openDialog(
   '<p class="eyebrow">SOURCES & CREDITS</p><h2 id="dialog-title">Built around real research.</h2><p>Research media are attributed to their authors. Full scientific figures retain their original layouts and color scales; GIFs are transcoded to MP4. The homepage fish and wake are an interactive illustration using prescribed body motion and a simplified vortex-particle model, not a scientific simulation. The archived CFD snapshot is available in About the visual; original scientific animations remain in each study.</p><ul>'+
+  '<li><strong>WakeLab.</strong> Xingxin Yang. Live tank solver, WebAssembly kernels and fish models from the WakeLab source (December 2026), used unchanged; the homepage adds its own renderer.</li>'+
   '<li><strong>Deforming VFM.</strong> Yang, Liguori, Joshi & Li. README animation, Figures 5 and 11, and the calculated-cell phase-0 snapshot. '+external('https://github.com/KCLFlowlab/deforming-vfm','Research source')+'</li>'+
   '<li><strong>MarsVATO.</strong> Yang, Zhang, Li & Li. README architecture and discrete lead-time/incidence sweeps. '+external('https://github.com/KCLFlowlab/MarsVATO','Research source')+'</li>'+
   '<li><strong>STCO.</strong> Current manuscript and README in FRO_Paper. The response animation uses independently queried leads. '+external('https://github.com/YoungxxStar/FRO_Paper','Research source')+'</li>'+

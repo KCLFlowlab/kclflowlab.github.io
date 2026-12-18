@@ -66,7 +66,7 @@ const url=process.env.PREVIEW_URL||'http://127.0.0.1:8769/';
   assert.equal(await page.locator('.principal,.person').count(),6);assert.equal(await page.locator('#team img').count(),3);
   assert.deepEqual(await page.locator('.person h3').allTextContents(),['Yichen Li','Matteo Liguori','Vedang Joshi','Xingxin Yang','Zhan Zhang']);
   assert.equal(await page.locator('#contact a[href="mailto:juan.li@kcl.ac.uk"]').count(),2);
-  await page.locator('#field-info-footer').click();assert.match(await page.locator('#dialog-content').innerText(),/not a CFD simulation/);
+  await page.locator('#field-info-footer').click();assert.match(await page.locator('#dialog-content').innerText(),/not a converged or validated CFD result/);
   await page.locator('[data-open-credits]').click();assert.match(await page.locator('#dialog-content').innerText(),/CC BY-NC-ND 4.0/);assert.equal(await page.locator('#workspace-label').textContent(),'Sources');await close(page);
   await page.locator('#credits-open').click();assert.match(await page.locator('#dialog-content').innerText(),/Space Grotesk/);await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('dialog').open);
   note('Publication records and statuses, six people in the requested order, contact, About the visual and Sources retained');

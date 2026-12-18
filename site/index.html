@@ -15,7 +15,7 @@
   <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script>document.documentElement.classList.add('js')</script>
-  <script defer src="swimmer.js"></script>
+  <script type="module" src="wakelab.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body data-experience="swimmer">
@@ -31,7 +31,8 @@
 
   <section id="top" class="hero" aria-label="Interactive swimmer">
     <img class="hero-fallback" src="assets/wake-field.png" alt="" aria-hidden="true">
-    <canvas id="flow-canvas" tabindex="0" role="img" aria-label="An interactive fish swimming in open water. Move the pointer or touch to guide it, click or tap to make it dart, and use the arrow keys or W A S D to steer it." aria-describedby="hero-hint"></canvas>
+    <canvas id="flow-canvas" tabindex="0" role="img" aria-label="A live three-dimensional flow simulation of a swimming fish. Move the pointer or touch to guide the fish, click or tap to make it dart, use the arrow keys to move it and W or S to raise or lower it." aria-describedby="hero-hint"></canvas>
+    <div class="hero-species" role="group" aria-label="Fish"></div>
     <div id="hero-hint" class="hero-hint">
       <span class="sr-only">Move the pointer to guide the fish, click to make it dart, or use the arrow keys to swim. On touch screens, touch to guide and tap to dart.</span>
       <span class="hint-pointer" aria-hidden="true">
@@ -44,6 +45,12 @@
       </span>
     </div>
     <div class="hero-tools">
+      <div class="layer-tools" role="group" aria-label="Flow layers">
+        <button class="icon-button layer-toggle" data-layer="slice" aria-pressed="true" aria-label="Vorticity slice" data-tip="ω"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16l5-7h12l-5 7z"/><path d="M9 12.5c1.5-1.6 3-1.6 4.5 0s3 1.6 4.5 0" opacity=".7"/></svg></button>
+        <button class="icon-button layer-toggle" data-layer="tracks" aria-pressed="true" aria-label="Tracer paths" data-tip="Tracers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-2 5 2 8 0s5-2 8 0M3 13c3-2 5 2 8 0s5-2 8 0M3 18c3-2 5 2 8 0s5-2 8 0"/></svg></button>
+        <button class="icon-button layer-toggle" data-layer="iso" aria-pressed="false" aria-label="Vortex surfaces" data-tip="Vortices"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8.5" ry="4.2"/><ellipse cx="12" cy="12" rx="4.2" ry="1.7"/></svg></button>
+        <button class="icon-button grid-toggle" id="grid-toggle" aria-label="Grid resolution" data-tip="Grid">H12</button>
+      </div>
       <button id="motion-toggle" class="icon-button" aria-pressed="false" aria-label="Pause the swimmer" data-tip="Pause"><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11M15 6.5v11"/></svg><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12l10-6z"/></svg></button>
       <button id="field-info" class="icon-button" aria-label="About the visual" data-tip="About"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button>
     </div>
