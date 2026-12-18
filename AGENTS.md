@@ -6,7 +6,7 @@ This is an independent Git repository. `FlowLens/` sits beside it in the workspa
 
 ## Publishing
 
-- GitHub Actions (`.github/workflows/pages.yml`) checks the JavaScript and assets, then deploys `site/` on every push to `main`. **A push to `main` is a live release.** Pushing requires an explicit user instruction (workspace rule). Commit locally as normal when a task is finished and the checks pass.
+- GitHub Actions (`.github/workflows/pages.yml`) checks the JavaScript and assets, then deploys `site/` on every push to `main`. **A push to `main` is a live release.** Standing authorisation (user, 2026-12-18): when a website task is finished and all checks pass, commit, push and verify the live site without asking again.
 - After a requested push, confirm the Actions run and the live HTTPS page. QA records go to the ignored `qa/` directory.
 
 ## Layout
